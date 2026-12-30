@@ -377,9 +377,10 @@ in the app.
    The browser drops this cookie after 7 days. Copy the new one then, or you will not see new MCP uploads in the app.
 5. Add the server to Claude Code, from the folder you will use it in:
    ```powershell
-   claude mcp add --env PYTHONPATH=E:\Projects\Paperbound\Paperbound --transport stdio paperbound -- E:\Projects\Paperbound\Paperbound\.venv\Scripts\python.exe -m paperbound.mcp_server
+   cmd /c "claude mcp add --env PYTHONPATH=E:\Projects\Paperbound\Paperbound --transport stdio paperbound -- E:\Projects\Paperbound\Paperbound\.venv\Scripts\python.exe -m paperbound.mcp_server"
    claude mcp list
    ```
+   `cmd /c` is needed because PowerShell can drop the bare `--`, and Claude Code then fails with `unknown option '-m'`.
 
 **Example.** In Claude Code:
 
