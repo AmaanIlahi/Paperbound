@@ -99,7 +99,7 @@ class LeaseProfile:
     def email_required(self, variant: str, tokens) -> list[str]:
         return [t for t in ("landlord", "tenant", "deadline", "notice_section", "current_rent") if t in tokens]
 
-    def email_problem(self, variant: str, body: str) -> str | None:
+    def email_problem(self, variant: str, subject: str, body: str, tokens) -> str | None:
         stem = "renew" if variant == "renew" else "terminat"
         if stem not in body.casefold():
             return f"the {variant} email must say that the tenant elects to {variant}"
@@ -156,6 +156,8 @@ class LeaseProfile:
 # ---------------------------------------------------------------------------------------------------------------
 # Certificate of insurance
 # ---------------------------------------------------------------------------------------------------------------
+
+HOLDER_PLACEHOLDER = "[CERTIFICATE HOLDER]"  # filled in by the user, like [YOUR NAME]
 
 COI_PROMPT = """You are the action planner for a document tool. You receive a short document summary, fields \
 extracted from a certificate of liability insurance, deadlines derived from them, and a decision brief of numbers \
@@ -234,6 +236,8 @@ class CoiProfile:
         for token in ("insured", "certificate_holder", "producer"):
             if token in by_name:
                 tokens[token] = Token(str(by_name[token].value), [token])
+        # The email is always from the holder. Without a usable one the draft says so, instead of naming another party.
+        tokens.setdefault("certificate_holder", Token(HOLDER_PLACEHOLDER, []))
         line = brief.line("earliest_expiration")
         if line:
             tokens["earliest_expiration"] = Token(line.text, line.source_fields)
@@ -248,10 +252,16 @@ class CoiProfile:
     def email_required(self, variant: str, tokens) -> list[str]:
         return [t for t in ("insured", "certificate_holder", "earliest_expiration") if t in tokens]
 
-    def email_problem(self, variant: str, body: str) -> str | None:
+    def email_problem(self, variant: str, subject: str, body: str, tokens) -> str | None:
         text = body.casefold()
         if "certificate" not in text or "renew" not in text:
             return "the email must ask for a renewed certificate of insurance"
+        named = f"{subject}\n{body}".casefold()
+        for token in ("insured", "certificate_holder"):  # the producer can also be one of these; that mention is fine
+            if token in tokens:
+                named = named.replace(tokens[token].text.casefold(), "")
+        if "producer" in tokens and tokens["producer"].text.casefold() in named:
+            return "the email is from {certificate_holder}, not the producer: do not name the producer"
         return None
 
     def facts_block(self, st, days_before: int) -> tuple[str, set[str]]:
@@ -282,7 +292,7 @@ class CoiProfile:
         names = set(st.brief.line("earliest_expiration").source_fields)
         data: dict = {"deadline": st.brief.due_date.isoformat(), "status": "renewal needed"}
         for key, token in (("insured", "insured"), ("certificate_holder", "certificate_holder")):
-            if token in st.tokens:
+            if token in st.tokens and st.tokens[token].sources:  # a placeholder has none
                 data[key] = st.tokens[token].text
                 names |= set(st.tokens[token].sources)
         data["policies"] = [

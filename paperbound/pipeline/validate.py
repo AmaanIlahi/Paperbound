@@ -274,12 +274,20 @@ def _plain(text: str) -> str:
     return " ".join(squash(text).replace("-", " ").split())
 
 
-def quote_sentence(quote: str, page_text: str | None) -> str:
-    """The sentence of the page that contains the quote (the quote alone when it is not found there verbatim)."""
+def quote_sentences(quote: str, page_text: str | None) -> list[str]:
+    """The sentence around each place the page prints the quote (the quote alone when it is not found there verbatim).
+    A short quote, such as a company's name, is often printed more than once."""
     q, text = _plain(quote), _plain(page_text or "")
-    at = text.casefold().find(q.casefold()) if q else -1
-    if at < 0:
-        return q
+    places = [m.start() for m in re.finditer(re.escape(q), text, re.I)] if q else []
+    return [_sentence_at(q, text, at) for at in places] or [q]
+
+
+def quote_sentence(quote: str, page_text: str | None) -> str:
+    """The sentence of the page that contains the quote, at its first mention."""
+    return quote_sentences(quote, page_text)[0]
+
+
+def _sentence_at(q: str, text: str, at: int) -> str:
     lo, hi = max(0, at - CONTEXT_WINDOW), min(len(text), at + len(q) + CONTEXT_WINDOW)
     breaks = [0] + [m.end() for m in _SENTENCE_BREAK.finditer(text, 0, at)]
     start = breaks[-1]
@@ -292,11 +300,11 @@ def quote_sentence(quote: str, page_text: str | None) -> str:
 
 def context_ok(name: str, quote: str | None, page_text: str | None, anchors: dict[str, tuple[str, ...]] | None) -> bool:
     """True when the field has no anchors (generic fields, or a name with none) or its quote, or the sentence around
-    it, contains one of them at the start of a word."""
+    any place the page prints it, contains one of them at the start of a word."""
     terms = (anchors or {}).get(rule_name(name))
     if not terms or not quote:
         return True
-    haystack = quote_sentence(quote, page_text).casefold()
+    haystack = "\n".join(quote_sentences(quote, page_text)).casefold()
     return any(re.search(rf"(?<![0-9a-z]){re.escape(_plain(t).casefold())}", haystack) for t in terms)
 
 

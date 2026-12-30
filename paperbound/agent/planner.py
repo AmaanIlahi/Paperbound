@@ -250,7 +250,7 @@ class Planner:
         absent = [t for t in need if self.tokens[t].text not in f"{subject}\n{body}"]
         if absent:
             return None, set(), "the email must cite " + ", ".join("{" + t + "}" for t in absent)
-        problem = self.profile.email_problem(variant, body)
+        problem = self.profile.email_problem(variant, subject, body, self.tokens)
         if problem:
             return None, set(), problem
         self.proposed_variants.add(variant)
