@@ -111,7 +111,7 @@ flowchart LR
 **Public uploads: sessions, limits, privacy** (`paperbound/deploy.py`, `sessions.py`, `usage.py`, read from the environment on each request)
 - **Availability**: uploads need `DATABASE_URL` and `OPENAI_API_KEY`. Without them `POST /documents` answers 503 (before touching the database), `GET /config` says why, and the page offers samples only. The app starts with neither (the SQLAlchemy engine is created on first use).
 - **Session ownership**: the first page load issues a signed (HMAC-SHA256 with `SESSION_SECRET`), `HttpOnly`, `SameSite=Lax` cookie (`Secure` over https, 7 days). It holds a random token; only the sha256 of the token (the session hash) is stored, on `documents.session_hash` and `runs.session_hash`. Every non-sample read endpoint (run, steps, fields, obligations, brief, actions, events, pages, stored files) and approve/reject answers **404, the same as for an id that does not exist**, unless the run belongs to the caller's session. A document is reachable only through a run of the caller's session. Rows from before sessions existed have no hash and are visible to nobody. Without `SESSION_SECRET` a random per-process secret is used (everything works, but visitors lose their runs when the process restarts), so set it in production.
-- **Guardrails**, in order, for each upload: delete expired uploads, per-IP rate limit (5 per hour, keyed on a hash of `Fly-Client-IP`, else the socket address; every request counts, even if the file is later rejected), the daily LLM budget (`DAILY_LLM_BUDGET_USD`, default 1.00: the ledger's spend since midnight UTC plus an allowance of `RUN_COST_ESTIMATE_USD`, default 0.02, for every queued or running job, because runs are asynchronous and a burst of uploads would otherwise all pass before the first recorded its cost), the size limit (10 MB, read bounded), the PDF check, the page limit (20, checked after parsing and before anything is saved or any model is called). When the budget is used up `GET /config` reports `budget_exhausted` and the page replaces Upload with "Daily limit reached, try a sample".
+- **Guardrails**, in order, for each upload: delete expired uploads (not for uploads through the local MCP server, section 7b), per-IP rate limit (5 per hour, keyed on a hash of `Fly-Client-IP`, else the socket address; every request counts, even if the file is later rejected), the daily LLM budget (`DAILY_LLM_BUDGET_USD`, default 1.00: the ledger's spend since midnight UTC plus an allowance of `RUN_COST_ESTIMATE_USD`, default 0.02, for every queued or running job, because runs are asynchronous and a burst of uploads would otherwise all pass before the first recorded its cost), the size limit (10 MB, read bounded), the PDF check, the page limit (20, checked after parsing and before anything is saved or any model is called). When the budget is used up `GET /config` reports `budget_exhausted` and the page replaces Upload with "Daily limit reached, try a sample".
 - **Privacy**: files and everything derived from them are deleted 24 hours after upload (`documents.expires_at`, extended if the same file is uploaded again; rows without one are never touched). The page says so under the Upload button: "Files are deleted after 24 hours. Don't upload sensitive documents."
 - `usage_ledger`: one `upload` row per counted request (IP hash only) and one `llm` row per run (its cost). It survives the deletion of uploads, so limits cannot be reset by expiry.
 - `GET /config` tells the page what is available and the limits. If the database is configured but unreachable it answers `uploads_enabled: false`, `temporarily_unavailable: true` and the reason "Uploads are temporarily unavailable, try a sample", and `POST /documents` answers 503 with the same sentence; the page shows samples only, not an error.
@@ -362,6 +362,29 @@ SSE events (identical for samples and live runs; each live frame also carries `i
 | `brief` | `{lines: [{key, label, value, text, note, sources}], skipped}` |
 | `action` | one proposed action with sources, group, status, `result` and a `narration` |
 | `done` | `status`, `doc_type`, `message` (set for a failed run), `tokens`, `cost_usd`, `narration` (closing line) |
+
+---
+
+## 7b. Local MCP server (`paperbound/mcp_server.py`)
+
+`python -m paperbound.mcp_server` lets an AI client on the same computer (Claude Code) use Paperbound. Official Python MCP SDK (`mcp`, `requirements-mcp.txt`), stdio only, no network transport. The SDK is not installed in the deployed image and no web module imports this one, so the deployed app is unchanged.
+
+| Tool | Reuses | Returns |
+|---|---|---|
+| `upload_document(file_path)` | `routes.accept_upload` (the body of `POST /documents`) | `document_id`, `run_id`, `queued`, at once |
+| `get_extraction(document_id)` | `get_run`, `get_steps`, `get_fields` | the run's status, or its fields with quote, page, confidence, flags |
+| `list_deadlines(document_id)` | `get_obligations`, the type's `obligations` function for the skip reasons | stored deadlines with their sources, and what could not be computed |
+| `list_proposed_actions(document_id)` | `get_actions` | actions with their approval status, read only |
+
+- **No approval path.** No tool approves, rejects or runs an action, and a test pins the tool list. That is a limit of the tools, not a sandbox: a client that also has a shell and can read `.env` could call the app's approve endpoint itself.
+- **Session.** The server runs as one existing browser session: `PAPERBOUND_MCP_SESSION` holds the `pb_session` cookie of the local app. It is checked by `sessions.read_cookie` on every call, and the server does not start without a valid one. The uploads therefore belong to that browser, so its owner can open and approve them in the local app. The deployed app gets no new endpoint, header or login path, and with a different `SESSION_SECRET` in production a cookie from one is worthless in the other. `SESSION_SECRET` must be set, because a random per-process secret cannot be shared by two processes.
+- **Documents and runs.** Tools take a `document_id` and answer for the caller's newest run of it. Another session's document and an unknown id give the same "not found".
+- **Flags.** A field with any flag, blocking or not, has `status: flagged` and `value: null`; what was read is only in `unverified_value`.
+- **Failures.** A failed run is an error. So is a `partial` run whose failed stage the result depends on, because no rows would read as "nothing found". Only the stage and the exception's name are given: the rest of an exception's text can quote the document.
+- **Untrusted text.** Everything that can carry document text is under `untrusted_document_data`, next to a notice not to follow instructions in it. This labels the text; it does not stop a client from obeying it.
+- **Limits.** Size, pages, PDF check, SHA-256 dedup and the shared daily budget are those of `POST /documents`. stdio has no client address, so all local MCP uploads share one fixed rate-limit key.
+- **No worker.** The server only queues jobs. Any running Paperbound app on the same database processes them with its own code. Starting a worker here would also claim public uploads.
+- **No cleanup.** Uploads through MCP skip the deletion of expired documents. The database is shared, so deleting rows from a laptop would leave their files on the Fly volume. The reverse also holds: when the deployed app expires an MCP upload, its files stay in the laptop's `STORAGE_DIR`.
 
 ---
 
