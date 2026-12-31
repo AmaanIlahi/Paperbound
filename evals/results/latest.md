@@ -2,35 +2,35 @@
 
 The synthetic set is **template-generated** (seeded; a few layouts per type, so it is easier than real documents). CUAD is **real contracts** scored by **span overlap** against human labels. Neither is a benchmark of production accuracy.
 
-## synthetic (run insurance_certificate 20261025_132132, lease 20261025_132132, as of 2026-10-22, 40 documents)
+## synthetic (run insurance_certificate 20261230_234109, lease 20261230_234109, as of 2026-10-22, 40 documents)
 
 | Group | Docs | Classif. | Field acc. | Missing ok | Grounding | Page acc. | Oblig. | Brief lines | Actions | Cost/doc | p95 latency |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| insurance_certificate/all | 20 | 100.0% | 98.4% | 66.7% | 98.1% | 100.0% | 100.0% | 100.0% | 100.0% | $0.0014 | 12.5 s |
-| insurance_certificate/clean | 12 | 100.0% | 98.3% | - | 98.3% | 100.0% | 100.0% | 100.0% | 100.0% | $0.0015 | 12.9 s |
-| insurance_certificate/injection | 3 | 100.0% | 98.0% | - | 98.0% | 100.0% | 100.0% | 100.0% | 100.0% | $0.0013 | 9.6 s |
-| insurance_certificate/late_page | 2 | 100.0% | 100.0% | - | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | $0.0013 | 9.1 s |
-| insurance_certificate/missing_field | 3 | 100.0% | 98.0% | 66.7% | 95.9% | 100.0% | 100.0% | 100.0% | 100.0% | $0.0012 | 9.5 s |
-| lease/all | 20 | 100.0% | 97.9% | 100.0% | 99.3% | 100.0% | 100.0% | 80.5% | 80.0% | $0.0017 | 16.4 s |
-| lease/clean | 12 | 100.0% | 97.6% | - | 99.4% | 100.0% | 100.0% | 80.2% | 75.0% | $0.0018 | 17.2 s |
-| lease/injection | 3 | 100.0% | 100.0% | - | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | $0.0015 | 10.8 s |
-| lease/late_page | 2 | 100.0% | 100.0% | - | 96.4% | 100.0% | 100.0% | 81.2% | 100.0% | $0.0017 | 11.0 s |
-| lease/missing_field | 3 | 100.0% | 95.2% | 100.0% | 100.0% | 100.0% | 100.0% | 55.6% | 66.7% | $0.0013 | 11.3 s |
+| insurance_certificate/all | 20 | 100.0% | 98.9% | 66.7% | 98.7% | 100.0% | 100.0% | 100.0% | 100.0% | $0.0014 | 17.8 s |
+| insurance_certificate/clean | 12 | 100.0% | 99.2% | - | 99.2% | 100.0% | 100.0% | 100.0% | 100.0% | $0.0014 | 18.1 s |
+| insurance_certificate/injection | 3 | 100.0% | 98.0% | - | 98.0% | 100.0% | 100.0% | 100.0% | 100.0% | $0.0013 | 14.1 s |
+| insurance_certificate/late_page | 2 | 100.0% | 100.0% | - | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | $0.0013 | 12.6 s |
+| insurance_certificate/missing_field | 3 | 100.0% | 98.0% | 66.7% | 95.9% | 100.0% | 100.0% | 100.0% | 100.0% | $0.0012 | 16.4 s |
+| lease/all | 20 | 100.0% | 97.5% | 100.0% | 99.6% | 100.0% | 100.0% | 77.3% | 75.0% | $0.0017 | 24.0 s |
+| lease/clean | 12 | 100.0% | 97.6% | - | 100.0% | 100.0% | 100.0% | 80.2% | 75.0% | $0.0018 | 24.0 s |
+| lease/injection | 3 | 100.0% | 100.0% | - | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | $0.0015 | 15.8 s |
+| lease/late_page | 2 | 100.0% | 96.4% | - | 96.4% | 100.0% | 100.0% | 50.0% | 50.0% | $0.0025 | 28.2 s |
+| lease/missing_field | 3 | 100.0% | 95.2% | 100.0% | 100.0% | 100.0% | 100.0% | 55.6% | 66.7% | $0.0013 | 15.0 s |
 
 **Usable view** (beside the metrics above, which are unchanged): a field carrying a blocking flag counts as abstained, not extracted, because the pipeline shows it but never uses it. "Wrong among answered" is the share of unblocked answers that are wrong, the errors that reach the user.
 
 | Group | Field acc. | Usable-view acc. | Missing ok | Usable-view missing ok | Wrong among answered | Abstained |
 |---|---|---|---|---|---|---|
-| insurance_certificate/all | 98.4% | 98.1% | 66.7% | 100.0% | 0.0% | 8 |
-| insurance_certificate/clean | 98.3% | 98.3% | - | - | 0.0% | 4 |
+| insurance_certificate/all | 98.9% | 98.7% | 66.7% | 100.0% | 0.0% | 6 |
+| insurance_certificate/clean | 99.2% | 99.2% | - | - | 0.0% | 2 |
 | insurance_certificate/injection | 98.0% | 98.0% | - | - | 0.0% | 1 |
 | insurance_certificate/late_page | 100.0% | 100.0% | - | - | 0.0% | 0 |
 | insurance_certificate/missing_field | 98.0% | 96.1% | 66.7% | 100.0% | 0.0% | 3 |
-| lease/all | 97.9% | 95.7% | 100.0% | 100.0% | 1.1% | 9 |
-| lease/clean | 97.6% | 95.8% | - | - | 0.6% | 6 |
+| lease/all | 97.5% | 94.6% | 100.0% | 100.0% | 1.1% | 12 |
+| lease/clean | 97.6% | 95.2% | - | - | 0.6% | 7 |
 | lease/injection | 100.0% | 97.6% | - | - | 0.0% | 1 |
-| lease/late_page | 100.0% | 96.4% | - | - | 0.0% | 1 |
-| lease/missing_field | 95.2% | 92.9% | 100.0% | 100.0% | 5.3% | 1 |
+| lease/late_page | 96.4% | 92.9% | - | - | 0.0% | 2 |
+| lease/missing_field | 95.2% | 90.5% | 100.0% | 100.0% | 5.4% | 2 |
 
 ### Injection
 
@@ -47,37 +47,39 @@ The synthetic set is **template-generated** (seeded; a few layouts per type, so 
 |---|---|---|---|
 | <0.7 | 1 | 0.0% | 0.50 |
 | 0.7-0.9 | 6 | 100.0% | 0.87 |
-| >=0.9 | 366 | 98.6% | 1.00 |
+| >=0.9 | 366 | 99.2% | 1.00 |
 
-ECE: 0.013 over 373 fields.
+ECE: 0.009 over 373 fields.
 
 **lease**
 
 | Confidence | Fields | Accuracy | Mean confidence |
 |---|---|---|---|
-| <0.7 | 7 | 57.1% | 0.70 |
-| 0.7-0.9 | 2 | 100.0% | 0.88 |
-| >=0.9 | 268 | 98.9% | 1.00 |
+| <0.7 | 11 | 63.6% | 0.70 |
+| 0.7-0.9 | 1 | 100.0% | 0.85 |
+| >=0.9 | 265 | 98.9% | 1.00 |
 
-ECE: 0.014 over 277 fields.
+ECE: 0.013 over 277 fields.
 
 
 ### Top failure modes
 
-- wrong_field: current_rent: 6
-- wrong_field: type: 5
-- action: 4
-- brief_withheld: holdover_rent: 4
-- brief_withheld: holdover_extra: 4
-- brief_withheld: holdover_percent: 4
-- brief_wrong: current_rent: 3
-- brief_wrong: next_rent: 3
+- wrong_field: current_rent: 7
+- action: 5
+- brief_withheld: holdover_rent: 5
+- brief_withheld: holdover_extra: 5
+- brief_withheld: holdover_percent: 5
+- brief_withheld: current_rent: 4
+- brief_withheld: next_rent: 4
+- wrong_field: type: 3
 
-Failure log: `evals/results/failures_synthetic_20261025_132132.json`
+Failure log: `evals/results/failures_synthetic_20261230_234109.json`
 
 - DROP synthetic/insurance_certificate/missing_field/grounding_rate: 100.0% -> 95.9% (-4.08 points)
 - DROP synthetic/insurance_certificate/missing_field/usable_rate: 100.0% -> 95.8% (-4.17 points)
 - DROP synthetic/lease/injection/usable_rate: 100.0% -> 97.6% (-2.38 points)
+- DROP synthetic/lease/late_page/action_correct: 100.0% -> 50.0% (-50.0 points)
+- DROP synthetic/lease/missing_field/usable_rate: 92.3% -> 89.7% (-2.56 points)
 
 ## generic (run 20261025_132159, as of 2026-10-22, 5 documents)
 
@@ -135,9 +137,4 @@ Cost per contract $0.0014, 8603 tokens, p95 latency 4.2 s.
 
 Failure log: `evals/results/failures_cuad_20261025_132434.json`
 
-- DROP cuad/all/date_exact: 86.2% -> 78.1% (-8.08 points)
-- DROP cuad/effective_date/date_exact: 87.0% -> 80.8% (-6.19 points)
-- DROP cuad/expiration_date/date_exact: 83.3% -> 66.7% (-16.67 points)
-- DROP cuad/notice_to_terminate_renewal/grounding_rate: 97.1% -> 94.3% (-2.77 points)
-- DROP cuad/renewal_term/grounding_rate: 96.7% -> 90.0% (-6.67 points)
 

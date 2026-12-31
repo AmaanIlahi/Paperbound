@@ -294,6 +294,52 @@ def test_the_email_must_cite_names_and_the_date_and_ask_for_a_renewal():
     assert "renewed certificate" in result.rejected[0]["reason"]
 
 
+WITHOUT_HOLDER = {"not found": f(None, None, None), "flagged": f("Someone Else LLC", "Harborview Properties LLC")}
+
+
+@pytest.mark.parametrize("holder", WITHOUT_HOLDER.values(), ids=WITHOUT_HOLDER.keys())
+def test_without_a_usable_holder_the_email_sender_is_a_placeholder(holder):
+    c = cert(certificate_holder=holder)
+    ids = plan_inputs(c)[2]
+    assert "certificate_holder" not in ids
+    result = plan(FakeClient(full_response(ids)), c)
+    body = by_tool(result, "draft_email")[0].args["body"]
+    assert "on behalf of [CERTIFICATE HOLDER]" in body and "Someone Else" not in body
+    assert "certificate_holder" not in by_tool(result, "upsert_record")[0].args["data"]  # a placeholder is not a record
+
+
+@pytest.mark.parametrize("sender", ["{producer}", "Northgate Risk Partners LLC"])
+@pytest.mark.parametrize("holder", [None, f(None, None, None)], ids=["holder known", "holder missing"])
+def test_the_email_never_names_the_producer(sender, holder):
+    c = cert() if holder is None else cert(certificate_holder=holder)
+    ids = plan_inputs(c)[2]
+    body = ("Dear {insured}, {certificate_holder} asks for a renewed certificate of insurance before "
+            f"{{earliest_expiration}}. [YOUR NAME] on behalf of {sender}")
+    result = plan(FakeClient(response(call("a", "draft_email", **coi_email(ids, body=body))), response(content="done")), c)
+    assert by_tool(result, "draft_email") == [] and "not the producer" in result.rejected[0]["reason"]
+
+
+def test_the_producer_is_not_named_in_the_subject_either_but_may_be_the_insured():
+    ids = plan_inputs()[2]
+    bad = coi_email(ids, subject="Renewal request from {producer}")
+    result = plan(FakeClient(response(call("a", "draft_email", **bad)), response(content="done")))
+    assert by_tool(result, "draft_email") == [] and "not the producer" in result.rejected[0]["reason"]
+    same = cert(insured=f("Northgate Risk Partners LLC", "INSURED Northgate Risk Partners LLC"))
+    fields = [x if x.name != "insured" else ValidatedField("insured", "Northgate Risk Partners LLC", "q", 1, None, 1.0, 1.0, []) for x in validated(same)]
+    obligations, _ = derive_coi_obligations(fields)
+    ids = {x.name: i for i, x in planner.plannable_fields(fields).items()}
+    result = planner.plan_actions(fields, obligations, client=FakeClient(full_response(ids)), today=TODAY, doc_type="insurance_certificate")
+    assert len(by_tool(result, "draft_email")) == 1
+
+
+def test_leaving_out_a_missing_holder_is_rejected():
+    c = cert(certificate_holder=f(None, None, None))
+    ids = plan_inputs(c)[2]
+    body = "Dear {insured}, please send a renewed certificate of insurance before {earliest_expiration}. [YOUR NAME]"
+    result = plan(FakeClient(response(call("a", "draft_email", **coi_email(ids, body=body))), response(content="done")), c)
+    assert by_tool(result, "draft_email") == [] and "{certificate_holder}" in result.rejected[0]["reason"]
+
+
 def test_lease_email_variants_are_not_accepted_for_a_certificate():
     ids = plan_inputs()[2]
     result = plan(FakeClient(response(call("a", "draft_email", **coi_email(ids, variant="renew"))), response(content="done")))

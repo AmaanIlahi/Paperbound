@@ -91,6 +91,19 @@ def test_a_neighbouring_sentence_does_not_count():
     assert not context_ok("holdover_rate_percent", RENEWAL_RENT, text, LEASE_ANCHORS)
 
 
+def test_a_quote_printed_twice_passes_if_any_mention_is_about_the_field():
+    """The demo certificate names the holder first as an additional insured, then in the certificate holder box."""
+    bare = cert(certificate_holder=f("Harborview Properties LLC", "Harborview Properties LLC"))
+    holder = by_name(validate_coi(bare, pages_of("insurance_certificate.pdf"), TODAY))["certificate_holder"]
+    assert holder.flags == [] and holder.confidence > 0.99
+
+
+def test_a_quote_printed_twice_still_fails_if_no_mention_is_about_the_field():
+    text = "Renewal rent shall be 95% of market. The late fee is 95% of the prior fee."
+    assert not context_ok("holdover_rate_percent", "95%", text, LEASE_ANCHORS)
+    assert context_ok("holdover_rate_percent", "95%", text + " Any holdover is charged at 95% of Base Rent.", LEASE_ANCHORS)
+
+
 def test_every_typed_field_has_anchors():
     assert set(LEASE_ANCHORS) == set(LeaseFields.model_fields)
     from paperbound.schemas.insurance import InsuranceCertFields, PolicyFields

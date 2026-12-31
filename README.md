@@ -206,6 +206,14 @@ model picked the neighboring lease year) went through unflagged at confidence 0.
 emails carried the wrong current, next and holdover rent. Probable fix, left for later: recompute the expected rent for today from the grounded start date, first-year rent
 and escalation, and flag a disagreement.
 
+**Found in live use, fixed: a correct name blocked, then the wrong sender.** On the sample certificate the model quoted
+the holder as just "Harborview Properties LLC". The field-context check looked only at the first place the page prints
+that name (as an additional insured), found no holder wording there and blocked a correct value. The planner then had no
+holder, so it signed the renewal request on behalf of the producer, and the human approval step is what stopped it. Now
+every mention of a quote is checked, a missing holder becomes a visible `[CERTIFICATE HOLDER]` placeholder, and an email
+that names the producer is rejected by code. The synthetic suite could not have caught this: none of its 20 certificates
+raise the flag when the holder is quoted by name alone, so it is covered by unit tests on the sample certificate instead.
+
 Others worth knowing: short quotes misread by the model (`UMBRA LIAB` for `UMBRELLA LIAB`, 5 times) were flagged
 ungrounded but kept a confidence of 0.92; a certificate with no producer got the authorized representative's name as the
 producer; one holdover rate was invented for a lease that has none (flagged ungrounded, so it was blocked).
