@@ -5,7 +5,7 @@ import logging
 import re
 import time
 from datetime import date, datetime, timedelta, timezone
-from typing import Callable
+from typing import BinaryIO, Callable
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile
 from fastapi.responses import StreamingResponse
@@ -107,14 +107,16 @@ def restore_files(storage: Storage, document: Document, data: bytes) -> bool:
     return True
 
 
-def guard_upload(request: Request, session: Session, storage: Storage, now: datetime) -> None:
-    """Everything a public upload must pass before any work is done. Raises HTTPException."""
+def guard_upload(rate_key: str, session: Session, storage: Storage, now: datetime, cleanup: bool = True) -> None:
+    """Everything an upload must pass before any work is done. Raises HTTPException. `rate_key` is what the hourly limit
+    counts: the client address for the web app, a fixed key for the local MCP server."""
     try:
-        usage.cleanup_expired(session, storage, now)
+        if cleanup:
+            usage.cleanup_expired(session, storage, now)
     except OperationalError as exc:  # the database is unreachable: say so politely instead of a 500
         log.error("database unreachable at upload time: %s", exc.__class__.__name__)
         raise HTTPException(503, f"{deploy.DB_DOWN}.") from exc
-    hashed = usage.ip_hash(client_ip(request))
+    hashed = usage.ip_hash(rate_key)
     limit = deploy.uploads_per_ip_per_hour()
     if usage.uploads_last_hour(session, hashed, now) >= limit:
         raise HTTPException(429, f"Upload limit reached: {limit} per hour per address. Try again later, or try a sample.")
@@ -153,10 +155,19 @@ def upload_document(
     storage: Storage = Depends(get_storage),
     caller: str = Depends(current_session),
 ):
+    return accept_upload(file.file, file.filename, client_ip(request), session, storage, caller)
+
+
+def accept_upload(
+    stream: BinaryIO, filename: str | None, rate_key: str, session: Session, storage: Storage, caller: str, cleanup: bool = True,
+) -> dict:
+    """Check, store and queue one PDF for the session `caller`. Shared by POST /documents and the local MCP server
+    (paperbound/mcp_server.py). `cleanup=False` leaves expired uploads to the process whose storage holds their files.
+    Raises HTTPException."""
     now = datetime.now(timezone.utc)
-    guard_upload(request, session, storage, now)
+    guard_upload(rate_key, session, storage, now, cleanup)
     limit = deploy.max_upload_bytes()
-    data = file.file.read(limit + 1)
+    data = stream.read(limit + 1)
     if len(data) > limit:
         raise HTTPException(413, f"File is larger than {deploy.max_upload_bytes() / (1024 * 1024):g} MB.")
     if not data.startswith(b"%PDF"):
@@ -176,7 +187,7 @@ def upload_document(
             raise HTTPException(413, f"Document has {len(pages)} pages; the limit is {deploy.max_pages()}.")
         storage.save(f"documents/{sha256}/source.pdf", data)
         document = Document(
-            filename=file.filename or "document.pdf", storage_key=f"documents/{sha256}/source.pdf", sha256=sha256,
+            filename=filename or "document.pdf", storage_key=f"documents/{sha256}/source.pdf", sha256=sha256,
             page_count=len(pages), expires_at=expires, session_hash=caller,
         )
         for p in pages:
@@ -281,6 +292,16 @@ def get_obligations(run_id: int, session: Session = Depends(get_session), caller
     return [obligation_json(o) for o in rows]
 
 
+def _stored_fields(session: Session, run_id: int) -> tuple[list[Field], list[ValidatedField]]:
+    """A run's saved fields, and the same fields in the shape the deterministic stages take."""
+    rows = list(session.scalars(select(Field).where(Field.run_id == run_id).order_by(Field.id)))
+    return rows, [
+        ValidatedField(f.name, f.value_json, f.source_quote, f.page_no, f.bbox, f.confidence or 0.0, 0.0,
+                       list(f.flags or []), False, f.bboxes or [], f.label)
+        for f in rows
+    ]
+
+
 @router.get("/runs/{run_id}/brief")
 def get_brief(
     run_id: int,
@@ -294,12 +315,7 @@ def get_brief(
     spec = spec_for((document.doc_type if document else None) or "lease")  # runs from before classification are leases
     if spec is None:
         return {"lines": [], "skipped": []}
-    rows = list(session.scalars(select(Field).where(Field.run_id == run_id).order_by(Field.id)))
-    validated = [
-        ValidatedField(f.name, f.value_json, f.source_quote, f.page_no, f.bbox, f.confidence or 0.0, 0.0,
-                       list(f.flags or []), False, f.bboxes or [], f.label)
-        for f in rows
-    ]
+    rows, validated = _stored_fields(session, run_id)
     return brief_json(spec.brief(validated, today), {f.name: f for f in rows})
 
 
